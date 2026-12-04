@@ -8,6 +8,7 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 
 import { config } from './config.js';
+import { adoptMirror } from './diff.js';
 import { buildMirror, type MirrorMeter, type MirrorState, mirrorPath, writeMirror } from './mirror.js';
 import { buildPromptSection, PROMPT_SECTION } from './prompt.js';
 
@@ -36,9 +37,31 @@ export default function (pi: ExtensionAPI): void {
     state = writeMirror(path, file, images);
   };
 
+  /** Set when adoption ran at turn_end; the mirror is rewritten once the drafts are committed. */
+  let stale = false;
+
   pi.on('session_start', (_event, ctx) => rebuild(ctx));
   pi.on('session_tree', (_event, ctx) => rebuild(ctx));
-  pi.on('agent_settled', (_event, ctx) => rebuild(ctx));
+  pi.on('agent_settled', (_event, ctx) => {
+    stale = false;
+    rebuild(ctx);
+  });
+
+  // §3.3 step 3: adopt mirror edits as boundary drafts. Pi commits them after all handlers run,
+  // so the mirror is rewritten from the committed session at the next turn_start.
+  pi.on('turn_end', (event) => {
+    if (!state) return;
+    const adoption = adoptMirror(state, event.context.contextEntries);
+    stale = true;
+    if (adoption.drafts.length === 0) return;
+    return { entries: [...event.entries, ...adoption.drafts] };
+  });
+
+  pi.on('turn_start', (_event, ctx) => {
+    if (!stale) return;
+    stale = false;
+    rebuild(ctx);
+  });
 
   pi.on('before_agent_start', (event, ctx) => {
     const path = state?.path ?? mirrorPath(ctx.sessionManager.getSessionId(), config.path);
