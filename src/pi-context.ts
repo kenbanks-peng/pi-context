@@ -32,6 +32,7 @@ import { previewMessages } from './preview.js';
 import { buildPromptSection, PROMPT_SECTION } from './prompt.js';
 import { type Pending, REJECT_STATUSES, revertDrafts, trackPending } from './revert.js';
 import { type AdoptionSummary, contextStats, formatAdoption, formatStats, renderAdoption } from './stats.js';
+import { registerContextTool } from './tool.js';
 
 /** customType of the `/context on|off` toggle entry (not sent to the model). */
 export const TOGGLE_TYPE = 'pi-context-toggle';
@@ -242,10 +243,22 @@ export default function (pi: ExtensionAPI): void {
       return;
     }
     const path = state?.path ?? mirrorPath(ctx.sessionManager.getSessionId(), config.path);
-    sections[PROMPT_SECTION] = buildPromptSection(path);
+    sections[PROMPT_SECTION] = buildPromptSection(path, config.tool);
   });
 
   pi.registerEntryRenderer<AdoptionSummary>(JOURNAL_TYPE, renderAdoption);
+
+  // §3.7: structured alternative to editing the mirror with bash.
+  if (config.tool) {
+    registerContextTool(pi, (ctx) => {
+      if (!active) return undefined;
+      if (stale || !state) {
+        stale = false;
+        rebuild(ctx);
+      }
+      return state;
+    });
+  }
 
   const setActive = (ctx: ExtensionCommandContext, next: boolean): void => {
     if (active === next) {

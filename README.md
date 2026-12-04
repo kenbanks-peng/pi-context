@@ -1,6 +1,35 @@
 # pi-context
 
-Pi extension that lets the agent manage its own context via an editable mirror file, modeled on Microsoft FreeHand. Work in progress; see `PLAN.md`.
+Pi extension that lets the agent manage its own context, modeled on Microsoft FreeHand. Pi keeps an editable mirror of the context in a JSON file. The agent edits it with ordinary shell commands, and pi sends the edited version on the next request. Design notes are in `PLAN.md`.
+
+## Install
+
+```sh
+pi install npm:@npm-ken/pi-context
+```
+
+From a checkout: `bun install && bun run deploy` (installs `./index.ts` and copies `config.toml` to the agent dir).
+
+## How it works
+
+- **Mirror file**: `${PI_CODING_AGENT_DIR:-~/.pi/agent}/pi-context/<sessionId>/context.json`, outside the repo. It is rewritten after each turn from the active branch:
+
+  ```json
+  {
+    "meter": {"tokens": 41200, "window": 200000, "cost": 0.83},
+    "items": [
+      {"id": "a1b2c3d4", "role": "user", "tokens": 120, "content": "..."},
+      {"id": "c3d4e5f6", "role": "toolResult", "toolCallId": "call_1", "tokens": 9000, "content": "..."}
+    ]
+  }
+  ```
+
+  Items are user, assistant, toolResult and custom_message entries. System prompts and summaries are left out. Images appear as `{"type":"image","ref":"<sha>"}` stubs.
+- **Edits**: remove an item to omit it, change `content` to rewrite it, or append an item without an `id` to add a note. Edits are adopted at the next turn boundary as pi `context_edit` entries, so the originals stay in the session log. Removing a tool call also removes its result, and the reverse. Thinking blocks are kept verbatim. Reordering, changing ids or roles, and inserting mid-list are rejected with a note to the model.
+- **Revert**: if the provider rejects a request after an edit (HTTP 400/422), the edit is reverted and the model is told why.
+- **Meter**: each turn appends a hidden note like `[pi-context] turn 12 | context 41,200 / 200,000 | in 380k (cached 310k) out 22k | $0.83 | 6.1 min`. After an edit, the context figure is an estimate until the next usage report.
+- **Prompt**: a short system prompt section describes the file. It has no rules about when to prune.
+- **Compaction**: threshold compaction is cancelled by default because the model owns its memory. Overflow compaction still runs.
 
 ## Commands
 
@@ -10,9 +39,30 @@ Pi extension that lets the agent manage its own context via an editable mirror f
 
 Adoptions render in the transcript as `context edited: −14 items, ~−32k tokens`.
 
+## `context` tool (optional)
+
+With `tool = true`, a structured `context` tool is registered for models that handle JSON in bash poorly:
+
+| Action | Arguments | Effect |
+|---|---|---|
+| `list` | | One line per item: id, role, tokens, first line |
+| `omit` | `ids` | Remove items |
+| `replace` | `id`, `text` | Rewrite an item as text (assistant thinking and tool calls are kept) |
+| `note` | `text` | Append a note |
+
+The tool writes the mirror after running the same validator as hand edits, and the usual adoption applies the edit. It is off by default because FreeHand deliberately has no such tool.
+
 ## Config
 
-`config.toml` (copy to `${PI_CODING_AGENT_DIR:-~/.pi/agent}/pi-context/config.toml` to override, or run `bun run deploy`).
+`config.toml` (copy to `${PI_CODING_AGENT_DIR:-~/.pi/agent}/pi-context/config.toml` to override):
+
+```toml
+enabled = true
+compaction = "off"        # off | pi  (off cancels threshold compaction)
+meter = "persist"         # persist | latest | off  (latest omits the previous meter note)
+path = ""                 # override mirror dir
+tool = false              # also register the structured `context` tool
+```
 
 ## Development
 
@@ -21,3 +71,7 @@ bun install
 bun test
 bun run typecheck
 ```
+
+## License
+
+MIT
