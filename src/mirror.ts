@@ -59,6 +59,8 @@ export interface MirrorState {
   path: string;
   sha: string;
   ids: Set<string>;
+  /** Items as written; the baseline for diffing edits. */
+  items: MirrorItem[];
   images: Map<string, ImageData>;
 }
 
@@ -76,7 +78,7 @@ export function mirrorPath(sessionId: string, override = ''): string {
   return join(mirrorDir(override), sessionId, 'context.json');
 }
 
-function stubContent(content: unknown, images: Map<string, ImageData>): MirrorContent {
+export function stubContent(content: unknown, images: Map<string, ImageData>): MirrorContent {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return [];
   return content.map((block: { type: string } & Record<string, unknown>) => {
@@ -166,7 +168,7 @@ export function writeMirror(path: string, file: MirrorFile, images: Map<string, 
   renameSync(tmp, path);
   const ids = new Set<string>();
   for (const item of file.items) if (item.id) ids.add(item.id);
-  return { path, sha: sha256(text), ids, images };
+  return { path, sha: sha256(text), ids, items: file.items, images };
 }
 
 function fail(message: string): never {
