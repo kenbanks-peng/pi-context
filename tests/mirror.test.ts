@@ -126,3 +126,8 @@ test('prompt section names the mirror path', () => {
   expect(text).toContain('/x/context.json');
   expect(text).toContain('without an `id`');
 });
+
+test('prompt section mentions the context tool only when enabled', () => {
+  expect(buildPromptSection('/x/context.json')).not.toContain('`context` tool');
+  expect(buildPromptSection('/x/context.json', true)).toContain('`context` tool');
+});
