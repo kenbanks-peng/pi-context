@@ -6,12 +6,14 @@
       "name": "@npm-ken/pi-context",
       "devDependencies": {
         "@earendil-works/pi-coding-agent": "^1.8.0",
+        "@earendil-works/pi-tui": "^1.8.0",
         "@types/bun": "latest",
         "@types/node": "^26.6.6",
         "typescript": "^5.6.0",
       },
       "peerDependencies": {
         "@earendil-works/pi-coding-agent": "*",
+        "@earendil-works/pi-tui": "*",
       },
     },
   },

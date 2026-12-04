@@ -6,6 +6,7 @@ import { join } from 'path';
 import type { ProjectedSessionEntry, SessionBoundaryDraft, SessionEntry } from '@earendil-works/pi-coding-agent';
 
 import extension from '../index.ts';
+import { mockPi } from './helpers.ts';
 import { config } from '../src/config.ts';
 import { NOTE_TYPE, NOTICE_TYPE } from '../src/diff.ts';
 import { applyDrafts, METER_TYPE } from '../src/meter.ts';
@@ -93,7 +94,7 @@ describe.if(config.enabled)('extension revert + settle adoption', () => {
 
   function setup() {
     const handlers = new Map<string, Handler>();
-    extension({ on: (name: string, h: Handler) => handlers.set(name, h) } as never);
+    extension(mockPi(handlers));
     let projection: ProjectedSessionEntry[] = [message('u1', user), message('a1', asst)];
     const sessionId = `s${Math.random().toString(36).slice(2)}`;
     const ctx = {

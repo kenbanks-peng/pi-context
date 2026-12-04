@@ -145,8 +145,8 @@ Package conventions copied from `pi-bar` (bun test, tsc typecheck, `pi.extension
 
 ## 6. Open questions / risks
 
-- **Between-turn edits**: `ReadonlySessionManager` has no `appendContextEdit`. Need to check whether `ExtensionCommandContext` (for `/context`) can append directly. Otherwise the edit applies at the next boundary, and a `context` hook could apply it in memory for the first request.
+- **Between-turn edits** (resolved): neither `ReadonlySessionManager` nor `ExtensionCommandContext` can append `context_edit`. A `context` hook applies an unadopted mirror edit in memory to each request (the projection must be a prefix of the request messages); the next boundary persists it. A provider 400/422 on that request drops the edit with a notice; a 2xx means it is adopted without a pending revert.
 - **Thinking blocks**: Anthropic signatures break if the content of an assistant message with thinking is replaced. Default: preserve the thinking blocks on replace, or strip them and rely on pi's handling. Needs a test.
 - **Cache cost**: every edit invalidates the prompt cache from the first changed item. The meter shows cached tokens so the model can learn this, as in FreeHand.
-- **Frontier-model dependency**: the FreeHand paper reports this only pays off with strong models. Keep it easy to toggle per session (`/context off`).
+- **Frontier-model dependency**: the FreeHand paper reports this only pays off with strong models. Keep it easy to toggle per session (`/context off`). Implemented as a `pi-context-toggle` custom entry on the branch; off disables adoption, meter, prompt section and compaction cancel.
 - **Parallel sessions**: the mirror path is keyed by sessionId, and forks get a new file.

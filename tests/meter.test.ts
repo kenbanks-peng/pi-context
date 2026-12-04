@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { ProjectedSessionEntry, SessionEntry } from '@earendil-works/pi-coding-agent';
 
 import extension from '../index.ts';
+import { mockPi } from './helpers.ts';
 import { config } from '../src/config.ts';
 import {
   applyDrafts,
@@ -144,7 +145,7 @@ describe('meter', () => {
 describe('compaction cancel', () => {
   type Handler = (event: unknown, ctx: unknown) => unknown;
   const handlers = new Map<string, Handler>();
-  extension({ on: (name: string, handler: Handler) => handlers.set(name, handler) } as never);
+  extension(mockPi(handlers));
   const compactHandler = handlers.get('session_before_compact');
 
   test.if(config.enabled)('cancels threshold compaction only when compaction is off', () => {
