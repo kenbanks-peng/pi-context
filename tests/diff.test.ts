@@ -340,6 +340,7 @@ describe('adoptMirror', () => {
       drafts: [],
       changed: false,
       adopted: false,
+      sha: state.sha,
     });
   });
 
