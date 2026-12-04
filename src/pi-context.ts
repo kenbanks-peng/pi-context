@@ -9,31 +9,35 @@ import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-a
 
 import { config } from './config.js';
 import { adoptMirror } from './diff.js';
+import { applyDrafts, collectStats, contextMessages, estimateAfterEdit, type MeterStats, meterDrafts } from './meter.js';
 import { buildMirror, type MirrorMeter, type MirrorState, mirrorPath, writeMirror } from './mirror.js';
 import { buildPromptSection, PROMPT_SECTION } from './prompt.js';
 
-/** Total session cost from assistant usage on the active branch. */
-function sessionCost(ctx: ExtensionContext): number {
-  let cost = 0;
-  for (const entry of ctx.sessionManager.getBranch()) {
-    if (entry.type === 'message' && entry.message.role === 'assistant') cost += entry.message.usage?.cost?.total ?? 0;
-  }
-  return cost;
+function stats(ctx: ExtensionContext, estimate: number | null): MeterStats {
+  const usage = ctx.getContextUsage();
+  const startedAt = Date.parse(ctx.sessionManager.getHeader()?.timestamp ?? '');
+  return collectStats(
+    ctx.sessionManager.getBranch(),
+    { tokens: estimate ?? usage?.tokens ?? null, window: usage?.contextWindow ?? null, estimated: estimate !== null },
+    startedAt,
+  );
 }
 
-function meter(ctx: ExtensionContext): MirrorMeter {
-  const usage = ctx.getContextUsage();
-  return { tokens: usage?.tokens ?? null, window: usage?.contextWindow ?? null, cost: sessionCost(ctx) };
+function meter(ctx: ExtensionContext, estimate: number | null): MirrorMeter {
+  const s = stats(ctx, estimate);
+  return { tokens: s.tokens, window: s.window, cost: s.cost };
 }
 
 export default function (pi: ExtensionAPI): void {
   if (!config.enabled) return;
 
   let state: MirrorState | undefined;
+  /** Post-edit token estimate, shown until the next usage report (next turn_end). */
+  let estimate: number | null = null;
 
   const rebuild = (ctx: ExtensionContext): void => {
     const path = mirrorPath(ctx.sessionManager.getSessionId(), config.path);
-    const { file, images } = buildMirror(ctx.sessionManager.buildSessionProjection().entries, meter(ctx));
+    const { file, images } = buildMirror(ctx.sessionManager.buildSessionProjection().entries, meter(ctx, estimate));
     state = writeMirror(path, file, images);
   };
 
@@ -49,12 +53,31 @@ export default function (pi: ExtensionAPI): void {
 
   // §3.3 step 3: adopt mirror edits as boundary drafts. Pi commits them after all handlers run,
   // so the mirror is rewritten from the committed session at the next turn_start.
-  pi.on('turn_end', (event) => {
-    if (!state) return;
-    const adoption = adoptMirror(state, event.context.contextEntries);
-    stale = true;
-    if (adoption.drafts.length === 0) return;
-    return { entries: [...event.entries, ...adoption.drafts] };
+  pi.on('turn_end', (event, ctx) => {
+    // This turn's assistant message carries a real usage report.
+    estimate = null;
+    const entries = event.context.contextEntries;
+    const adoption = state ? adoptMirror(state, entries) : undefined;
+    if (state) stale = true;
+    if (adoption?.adopted) {
+      const tokens = ctx.getContextUsage()?.tokens;
+      if (typeof tokens === 'number') {
+        estimate = estimateAfterEdit(tokens, contextMessages(entries), applyDrafts(entries, adoption.drafts));
+      }
+    }
+    const adopted = adoption?.drafts ?? [];
+    const edited = new Set(adopted.flatMap((d) => (d.type === 'context_edit' ? [d.targetId] : [])));
+    const metered = meterDrafts(config.meter, stats(ctx, estimate), entries).filter(
+      (d) => d.type !== 'context_edit' || !edited.has(d.targetId),
+    );
+    const drafts = [...adopted, ...metered];
+    if (drafts.length === 0) return;
+    return { entries: [...event.entries, ...drafts] };
+  });
+
+  // §3.3 step 7: the model owns its memory; overflow compaction stays as a safety net.
+  pi.on('session_before_compact', (event) => {
+    if (config.compaction === 'off' && event.reason === 'threshold') return { cancel: true };
   });
 
   pi.on('turn_start', (_event, ctx) => {
