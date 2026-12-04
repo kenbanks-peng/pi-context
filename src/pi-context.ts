@@ -27,12 +27,13 @@ import {
   measure,
   meterDrafts,
 } from './meter.js';
-import { buildMirror, IMAGE_TOKENS, type MirrorMeter, type MirrorState, mirrorPath, writeMirror } from './mirror.js';
+import { buildMirror, IMAGE_TOKENS, type MirrorMeter, type MirrorState, mirrorPath, readMirror, writeMirror } from './mirror.js';
 import { previewMessages } from './preview.js';
 import { buildPromptSection, PROMPT_SECTION } from './prompt.js';
 import { type Pending, REJECT_STATUSES, revertDrafts, trackPending } from './revert.js';
 import { type AdoptionSummary, contextStats, formatAdoption, formatStats, renderAdoption } from './stats.js';
 import { registerContextTool } from './tool.js';
+import { showView } from './view.js';
 
 /** customType of the `/context on|off` toggle entry (not sent to the model). */
 export const TOGGLE_TYPE = 'pi-context-toggle';
@@ -313,10 +314,28 @@ export default function (pi: ExtensionAPI): void {
     );
   };
 
+  /** Show what the next request contains: the mirror when its edits are valid, else the projection. */
+  const view = async (ctx: ExtensionCommandContext): Promise<void> => {
+    if (stale || !state) {
+      stale = false;
+      rebuild(ctx);
+    }
+    const current = state;
+    if (!current) return;
+    const adoption = adoptMirror(current, ctx.sessionManager.buildSessionProjection().entries);
+    if (adoption.changed && !adoption.adopted) {
+      const { file } = buildMirror(ctx.sessionManager.buildSessionProjection().entries);
+      ctx.ui.notify(`context.json edit is invalid and will not apply: ${noticeText(adoption).replace(/^\[pi-context\] /, '')}`, 'warning');
+      return showView(file.items, 'context (pending edit invalid; system prompt not shown)', ctx);
+    }
+    const { file } = readMirror(current.path);
+    return showView(file.items, `context${adoption.changed ? ' (pending edit applied)' : ''} · system prompt not shown`, ctx);
+  };
+
   pi.registerCommand('context', {
-    description: 'Edit the context mirror in $EDITOR; `stats` for a token breakdown; `on`/`off` to toggle pi-context',
+    description: 'Edit the context mirror in $EDITOR; `view` to see what the model receives; `stats` for a token breakdown; `on`/`off` to toggle pi-context',
     getArgumentCompletions: (prefix) => {
-      const items = ['stats', 'off', 'on'].filter((v) => v.startsWith(prefix.trim()));
+      const items = ['view', 'stats', 'off', 'on'].filter((v) => v.startsWith(prefix.trim()));
       return items.length > 0 ? items.map((value) => ({ value, label: value })) : null;
     },
     handler: async (args, ctx) => {
@@ -327,8 +346,9 @@ export default function (pi: ExtensionAPI): void {
         return;
       }
       if (arg === 'stats') return showStats(ctx);
+      if (arg === 'view') return view(ctx);
       if (arg === '') return edit(ctx);
-      ctx.ui.notify(`Unknown /context argument: ${arg} (use stats, on or off)`, 'error');
+      ctx.ui.notify(`Unknown /context argument: ${arg} (use view, stats, on or off)`, 'error');
     },
   });
 }

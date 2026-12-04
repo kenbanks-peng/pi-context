@@ -34,6 +34,7 @@ From a checkout: `bun install && bun run deploy` (installs `./index.ts` and copi
 ## Commands
 
 - `/context`: open the mirror in `$VISUAL`/`$EDITOR` (TUI). The edit applies to the next request.
+- `/context view`: full-screen, read-only view of what the model receives next (pending mirror edits applied; system prompt omitted). Keys: `j`/`k` or ↑/↓, `Ctrl-d`/`Ctrl-u` half page, `Ctrl-f`/`Ctrl-b` page, `gg`/`G`, `q`/Esc. The main chat always shows the full session log.
 - `/context stats`: meter plus per-role token table and the largest items.
 - `/context off` / `/context on`: toggle pi-context for this session (persisted on the branch).
 
