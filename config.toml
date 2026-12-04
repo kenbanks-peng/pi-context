@@ -1,0 +1,8 @@
+# pi-context configuration.
+# Copy to ${PI_CODING_AGENT_DIR:-~/.pi/agent}/pi-context/config.toml to override.
+
+enabled = true
+compaction = "off"        # off | pi  (off cancels threshold compaction)
+meter = "persist"         # persist | latest | off
+path = ""                 # override mirror dir
+tool = false              # also register a structured `context` tool (list, omit, replace, note)
