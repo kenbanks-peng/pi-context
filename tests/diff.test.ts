@@ -330,7 +330,7 @@ describe('adoptMirror', () => {
   function written() {
     const ctx = context();
     const { file, images } = buildMirror(ctx);
-    const path = join(mkdtempSync(join(tmpdir(), 'pi-context-diff-')), 'context.json');
+    const path = join(mkdtempSync(join(tmpdir(), 'pi-context-diff-')), 'context.yaml');
     return { ctx, file, state: writeMirror(path, file, images), path };
   }
 
@@ -363,7 +363,7 @@ describe('adoptMirror', () => {
     const bad = adoptMirror(state, ctx);
     expect(bad).toMatchObject({ changed: true, adopted: false });
     expect(bad.drafts).toHaveLength(1);
-    expect(String(bad.drafts[0]?.type === 'custom_message' && bad.drafts[0].content)).toMatch(/Edit rejected.*invalid JSON/);
+    expect(String(bad.drafts[0]?.type === 'custom_message' && bad.drafts[0].content)).toMatch(/Edit rejected.*invalid YAML/);
 
     writeFileSync(
       path,

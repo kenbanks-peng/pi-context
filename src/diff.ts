@@ -139,7 +139,7 @@ function resolve(content: MirrorContent, images: Map<string, ImageData>, where: 
   try {
     return resolveImages(content, images);
   } catch (error) {
-    reject(`${where}: ${(error as Error).message.replace(/^context\.json: /, '')}`);
+    reject(`${where}: ${(error as Error).message.replace(/^context\.yaml: /, '')}`);
   }
 }
 
@@ -373,7 +373,7 @@ export function adoptMirror(state: MirrorState, context: readonly ProjectedSessi
     text = readFileSync(state.path, 'utf8');
   } catch (error) {
     return {
-      drafts: [notice(`context.json could not be read (${(error as Error).message}); it was rewritten.`)],
+      drafts: [notice(`context.yaml could not be read (${(error as Error).message}); it was rewritten.`)],
       changed: true,
       adopted: false,
     };
@@ -386,7 +386,7 @@ export function adoptMirror(state: MirrorState, context: readonly ProjectedSessi
     file = parseMirror(text);
   } catch (error) {
     return {
-      drafts: [notice(`Edit rejected: ${(error as Error).message}. context.json was rewritten.`)],
+      drafts: [notice(`Edit rejected: ${(error as Error).message}. context.yaml was rewritten.`)],
       changed: true,
       adopted: false,
       sha,
@@ -395,7 +395,7 @@ export function adoptMirror(state: MirrorState, context: readonly ProjectedSessi
   const result = diffMirror(state.items, file, context, state.images);
   if (result.error) {
     return {
-      drafts: [notice(`Edit rejected: context.json: ${result.error}. context.json was rewritten.`)],
+      drafts: [notice(`Edit rejected: context.yaml: ${result.error}. context.yaml was rewritten.`)],
       changed: true,
       adopted: false,
       sha,

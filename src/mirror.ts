@@ -1,5 +1,5 @@
 /*
- * Mirror file: projection → simplified JSON file, file → parsed items, hashing.
+ * Mirror file: projection → simplified YAML file, file → parsed items, hashing.
  * See PLAN.md §3.1.
  */
 
@@ -7,6 +7,8 @@ import { createHash } from 'crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { dirname, join } from 'path';
+
+import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 
 import type { ProjectedSessionEntry } from '@earendil-works/pi-coding-agent';
 
@@ -75,7 +77,7 @@ export function mirrorDir(override = ''): string {
 }
 
 export function mirrorPath(sessionId: string, override = ''): string {
-  return join(mirrorDir(override), sessionId, 'context.json');
+  return join(mirrorDir(override), sessionId, 'context.yaml');
 }
 
 export function stubContent(content: unknown, images: Map<string, ImageData>): MirrorContent {
@@ -86,6 +88,11 @@ export function stubContent(content: unknown, images: Map<string, ImageData>): M
       const ref = sha256(block.data);
       images.set(ref, { data: block.data, mimeType: String(block.mimeType) });
       return { type: 'image', ref } satisfies ImageStub;
+    }
+    // Signatures are opaque base64; the validator restores thinking blocks verbatim.
+    if (block.type === 'thinking' && 'thinkingSignature' in block) {
+      const { thinkingSignature: _signature, ...rest } = block;
+      return rest as MirrorBlock;
     }
     return { ...block };
   });
@@ -156,7 +163,8 @@ export function buildMirror(
 }
 
 export function serializeMirror(file: MirrorFile): string {
-  return `${JSON.stringify(file, null, 2)}\n`;
+  // Literal block scalars keep multi-line text unescaped.
+  return stringifyYaml(file, { blockQuote: 'literal', lineWidth: 0, aliasDuplicateObjects: false });
 }
 
 /** Write the mirror atomically and return the state needed to detect later edits. */
@@ -172,7 +180,7 @@ export function writeMirror(path: string, file: MirrorFile, images: Map<string, 
 }
 
 function fail(message: string): never {
-  throw new Error(`context.json: ${message}`);
+  throw new Error(`context.yaml: ${message}`);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -200,9 +208,9 @@ function optionalString(record: Record<string, unknown>, key: string, where: str
 export function parseMirror(text: string): MirrorFile {
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
+    raw = parseYaml(text);
   } catch (error) {
-    fail(`invalid JSON (${(error as Error).message})`);
+    fail(`invalid YAML (${(error as Error).message.split('\n')[0]})`);
   }
   if (!isRecord(raw) || !Array.isArray(raw.items)) fail('expected an object with an "items" array');
 

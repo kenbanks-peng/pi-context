@@ -1,6 +1,6 @@
 # pi-context
 
-Pi extension that lets the agent manage its own context, modeled on Microsoft FreeHand. Pi keeps an editable mirror of the context in a JSON file. The agent edits it with ordinary shell commands, and pi sends the edited version on the next request. Design notes are in `PLAN.md`.
+Pi extension that lets the agent manage its own context, modeled on Microsoft FreeHand. Pi keeps an editable mirror of the context in a YAML file. The agent edits it with ordinary shell commands, and pi sends the edited version on the next request. Design notes are in `PLAN.md`.
 
 ## Install
 
@@ -12,19 +12,28 @@ From a checkout: `bun install && bun run deploy` (installs `./index.ts` and copi
 
 ## How it works
 
-- **Mirror file**: `${PI_CODING_AGENT_DIR:-~/.pi/agent}/pi-context/<sessionId>/context.json`, outside the repo. It is rewritten after each turn from the active branch:
+- **Mirror file**: `${PI_CODING_AGENT_DIR:-~/.pi/agent}/pi-context/<sessionId>/context.yaml`, outside the repo. It is rewritten after each turn from the active branch:
 
-  ```json
-  {
-    "meter": {"tokens": 41200, "window": 200000, "cost": 0.83},
-    "items": [
-      {"id": "a1b2c3d4", "role": "user", "tokens": 120, "content": "..."},
-      {"id": "c3d4e5f6", "role": "toolResult", "toolCallId": "call_1", "tokens": 9000, "content": "..."}
-    ]
-  }
+  ```yaml
+  meter:
+    tokens: 41200
+    window: 200000
+    cost: 0.83
+  items:
+    - id: a1b2c3d4
+      role: user
+      tokens: 120
+      content: fix the failing test
+    - id: c3d4e5f6
+      role: toolResult
+      toolCallId: call_1
+      tokens: 9000
+      content: |-
+        line one
+        line two
   ```
 
-  Items are user, assistant, toolResult and custom_message entries. System prompts and summaries are left out. Images appear as `{"type":"image","ref":"<sha>"}` stubs.
+  Items are user, assistant, toolResult and custom_message entries. System prompts and summaries are left out. Multi-line text is written as literal `|` blocks, so it isn't escaped. Images appear as `{type: image, ref: <sha>}` stubs. Thinking signatures are left out of the file and restored when the context is sent.
 - **Edits**: remove an item to omit it, change `content` to rewrite it, or append an item without an `id` to add a note. Edits are adopted at the next turn boundary as pi `context_edit` entries, so the originals stay in the session log. Removing a tool call also removes its result, and the reverse. Thinking blocks are kept verbatim. Reordering, changing ids or roles, and inserting mid-list are rejected with a note to the model.
 - **Revert**: if the provider rejects a request after an edit (HTTP 400/422), the edit is reverted and the model is told why.
 - **Meter**: each turn appends a hidden note like `[pi-context] turn 12 | context 41,200 / 200,000 | in 380k (cached 310k) out 22k | $0.83 | 6.1 min`. After an edit, the context figure is an estimate until the next usage report.
@@ -42,7 +51,7 @@ Adoptions render in the transcript as `context edited: −14 items, ~−32k toke
 
 ## `context` tool (optional)
 
-With `tool = true`, a structured `context` tool is registered for models that handle JSON in bash poorly:
+With `tool = true`, a structured `context` tool is registered for models that handle YAML in bash poorly:
 
 | Action | Arguments | Effect |
 |---|---|---|

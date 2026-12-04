@@ -77,7 +77,7 @@ describe('mirror', () => {
 
   test('round-trips through the file without base64', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pi-context-'));
-    const path = join(dir, 's1', 'context.json');
+    const path = join(dir, 's1', 'context.yaml');
     const { file, images } = buildMirror(fixture());
     const state = writeMirror(path, file, images);
 
@@ -94,6 +94,29 @@ describe('mirror', () => {
     expect(readMirror(path).sha).not.toBe(state.sha);
   });
 
+  test('writes multi-line text as literal YAML blocks and hides thinking signatures', () => {
+    const assistant = {
+      role: 'assistant',
+      timestamp: 1,
+      content: [
+        { type: 'thinking', thinking: 'plan', thinkingSignature: 'SIGNATURE_BLOB' },
+        { type: 'text', text: 'say "hi"\nline two' },
+      ],
+    };
+    const { file, images } = buildMirror([messageEntry('a1', assistant)]);
+    const path = join(mkdtempSync(join(tmpdir(), 'pi-context-')), 'context.yaml');
+    writeMirror(path, file, images);
+    const text = readFileSync(path, 'utf8');
+    expect(text).not.toContain('SIGNATURE_BLOB');
+    expect(text).toContain('|-\n');
+    expect(text).toContain('say "hi"');
+    expect(text).not.toContain('\\');
+    expect(readMirror(path).file.items[0]?.content).toEqual([
+      { type: 'thinking', thinking: 'plan' },
+      { type: 'text', text: 'say "hi"\nline two' },
+    ]);
+  });
+
   test('image stubs resolve back to original data', () => {
     const { file, images } = buildMirror(fixture());
     const content = file.items[0]?.content ?? [];
@@ -106,7 +129,7 @@ describe('mirror', () => {
   });
 
   test('parse rejects malformed files and accepts new id-less items', () => {
-    expect(() => parseMirror('{')).toThrow(/invalid JSON/);
+    expect(() => parseMirror('{')).toThrow(/invalid YAML/);
     expect(() => parseMirror('{"items": 1}')).toThrow(/items/);
     expect(() => parseMirror('{"items":[{"role":"system","content":"x"}]}')).toThrow(/items\[0\]\.role/);
     expect(() => parseMirror('{"items":[{"role":"user","content":5}]}')).toThrow(/content/);
@@ -117,17 +140,17 @@ describe('mirror', () => {
   test('token estimate and path', () => {
     expect(estimateTokens('abcdefgh')).toBe(2);
     expect(estimateTokens([{ type: 'image', ref: 'x' }])).toBe(IMAGE_TOKENS);
-    expect(mirrorPath('abc', '/tmp/m')).toBe('/tmp/m/abc/context.json');
+    expect(mirrorPath('abc', '/tmp/m')).toBe('/tmp/m/abc/context.yaml');
   });
 });
 
 test('prompt section names the mirror path', () => {
-  const text = buildPromptSection('/x/context.json');
-  expect(text).toContain('/x/context.json');
+  const text = buildPromptSection('/x/context.yaml');
+  expect(text).toContain('/x/context.yaml');
   expect(text).toContain('without an `id`');
 });
 
 test('prompt section mentions the context tool only when enabled', () => {
-  expect(buildPromptSection('/x/context.json')).not.toContain('`context` tool');
-  expect(buildPromptSection('/x/context.json', true)).toContain('`context` tool');
+  expect(buildPromptSection('/x/context.yaml')).not.toContain('`context` tool');
+  expect(buildPromptSection('/x/context.yaml', true)).toContain('`context` tool');
 });

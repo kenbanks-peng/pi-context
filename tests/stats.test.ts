@@ -196,7 +196,7 @@ describe.if(config.enabled)('extension commands and between-turn edits', () => {
     await run('on');
     expect(statuses.get('pi-context')).toBeUndefined();
     fire('before_agent_start', { systemPromptOptions: { sections } });
-    expect(sections[PROMPT_SECTION]).toContain('context.json');
+    expect(sections[PROMPT_SECTION]).toContain('context.yaml');
     editMirror();
     const drafts = turnEnd();
     expect(drafts.some((d) => d.type === 'context_edit' && d.targetId === 'u1')).toBe(true);
@@ -230,7 +230,7 @@ describe.if(config.enabled)('extension commands and between-turn edits', () => {
   test('/context outside the TUI reports the path; unknown args error', async () => {
     const { run, notes } = setup();
     await run('');
-    expect(notes.at(-1)?.text).toContain('context.json');
+    expect(notes.at(-1)?.text).toContain('context.yaml');
     await run('bogus');
     expect(notes.at(-1)).toMatchObject({ type: 'error' });
   });

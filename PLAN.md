@@ -39,25 +39,34 @@ pi 1.8 already has the main primitive: **`context_edit` session entries**. They 
 
 ### 3.1 Mirror file
 
-Path: `${PI_CODING_AGENT_DIR:-~/.pi/agent}/pi-context/<sessionId>/context.json`. It sits outside the cwd so repo tools don't pick it up.
+Path: `${PI_CODING_AGENT_DIR:-~/.pi/agent}/pi-context/<sessionId>/context.yaml`. It sits outside the cwd so repo tools don't pick it up.
 
 Uses a simplified, provider-neutral format rather than raw messages, so edits are cheap and safe:
 
-```json
-{
-  "meter": {"tokens": 41200, "window": 200000, "cost": 0.83},
-  "items": [
-    {"id": "a1b2c3d4", "role": "user", "tokens": 120, "content": "..."},
-    {"id": "b2c3d4e5", "role": "assistant", "tokens": 300,
-     "content": [{"type":"text","text":"..."},{"type":"toolCall","id":"call_1","name":"bash","arguments":{...}}]},
-    {"id": "c3d4e5f6", "role": "toolResult", "toolCallId": "call_1", "tokens": 9000, "content": "..."}
-  ]
-}
+```yaml
+meter: {tokens: 41200, window: 200000, cost: 0.83}
+items:
+  - {id: a1b2c3d4, role: user, tokens: 120, content: "..."}
+  - id: b2c3d4e5
+    role: assistant
+    tokens: 300
+    content:
+      - {type: text, text: "..."}
+      - {type: toolCall, id: call_1, name: bash, arguments: {...}}
+  - id: c3d4e5f6
+    role: toolResult
+    toolCallId: call_1
+    tokens: 9000
+    content: |-
+      multi-line output, unescaped
 ```
+
+YAML rather than JSON: multi-line text is written as literal block scalars, so tool output that is itself JSON isn't escaped again when stored, and dumping the file doesn't pile up backslashes.
 
 - `id` = session entry id (the edit target). Only editable roles: user, assistant, toolResult, custom_message.
 - System messages, compaction summaries and branch summaries are left out (read-only; pi owns them).
-- Images appear as `{"type":"image","ref":"<sha>"}` stubs, so base64 never reaches the file. A stub left in place keeps the image. A removed stub drops it.
+- Thinking blocks are written without `thinkingSignature` (opaque base64). The validator always restores thinking blocks verbatim.
+- Images appear as `{type: image, ref: <sha>}` stubs, so base64 never reaches the file. A stub left in place keeps the image. A removed stub drops it.
 - Per-item `tokens` estimate (chars/4, images ~1500), so the model can see what's heavy.
 
 ### 3.2 Diff → edits (`src/diff.ts`)

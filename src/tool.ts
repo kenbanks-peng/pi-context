@@ -122,7 +122,7 @@ export function contextTool(source: MirrorSource): ToolDefinition<typeof toolPar
     name: TOOL_NAME,
     label: 'Context',
     description:
-      'Manage your editable context (the same edits as editing context.json). `list` shows each item as id, role, estimated tokens and first line. `omit` removes items by id, `replace` rewrites one item with new text (assistant tool calls are kept), `note` appends your own note or summary. Removing a tool call also removes its result, and the reverse. Edits apply to the next request; the originals cannot be read again.',
+      'Manage your editable context (the same edits as editing context.yaml). `list` shows each item as id, role, estimated tokens and first line. `omit` removes items by id, `replace` rewrites one item with new text (assistant tool calls are kept), `note` appends your own note or summary. Removing a tool call also removes its result, and the reverse. Edits apply to the next request; the originals cannot be read again.',
     promptSnippet: 'List, omit, rewrite or annotate items in your own context',
     parameters: toolParameters,
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {

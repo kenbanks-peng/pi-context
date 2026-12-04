@@ -50,8 +50,8 @@ function revertNotice(status: number): SessionBoundaryDraft {
     type: 'custom_message',
     customType: NOTICE_TYPE,
     content:
-      `[pi-context] Edit reverted: the provider rejected the request (HTTP ${status}) after your last context.json edit. ` +
-      'The previous context was restored and context.json was rewritten.',
+      `[pi-context] Edit reverted: the provider rejected the request (HTTP ${status}) after your last context.yaml edit. ` +
+      'The previous context was restored and context.yaml was rewritten.',
     display: false,
   };
 }

@@ -167,7 +167,7 @@ export default function (pi: ExtensionAPI): void {
           {
             type: 'custom_message',
             customType: NOTICE_TYPE,
-            content: `[pi-context] Edit rejected: the provider rejected the request (HTTP ${rejected.status}) after the last context.json edit. context.json was rewritten.`,
+            content: `[pi-context] Edit rejected: the provider rejected the request (HTTP ${rejected.status}) after the last context.yaml edit. context.yaml was rewritten.`,
             display: false,
           },
         ];
@@ -294,7 +294,7 @@ export default function (pi: ExtensionAPI): void {
     if (!opened) return;
     const adoption = adoptMirror(current, ctx.sessionManager.buildSessionProjection().entries);
     if (!adoption.changed) {
-      ctx.ui.notify('context.json unchanged', 'info');
+      ctx.ui.notify('context.yaml unchanged', 'info');
       return;
     }
     if (!adoption.adopted) {
@@ -325,7 +325,7 @@ export default function (pi: ExtensionAPI): void {
     const adoption = adoptMirror(current, ctx.sessionManager.buildSessionProjection().entries);
     if (adoption.changed && !adoption.adopted) {
       const { file } = buildMirror(ctx.sessionManager.buildSessionProjection().entries);
-      ctx.ui.notify(`context.json edit is invalid and will not apply: ${noticeText(adoption).replace(/^\[pi-context\] /, '')}`, 'warning');
+      ctx.ui.notify(`context.yaml edit is invalid and will not apply: ${noticeText(adoption).replace(/^\[pi-context\] /, '')}`, 'warning');
       return showView(file.items, 'context (pending edit invalid; system prompt not shown)', ctx);
     }
     const { file } = readMirror(current.path);

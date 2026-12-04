@@ -37,7 +37,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 function setup(): { state: MirrorState; entries: ProjectedSessionEntry[] } {
   const entries = context();
   const { file, images } = buildMirror(entries);
-  const state = writeMirror(join(mkdtempSync(join(dir, 's')), 'context.json'), file, images);
+  const state = writeMirror(join(mkdtempSync(join(dir, 's')), 'context.yaml'), file, images);
   return { state, entries };
 }
 
@@ -73,7 +73,7 @@ describe('context tool', () => {
     const { state } = setup();
     const file = parseMirror(readFileSync(state.path, 'utf8'));
     const a1 = applyAction(file, { action: 'replace', id: 'a1', text: 'ran ls' }).items[1];
-    expect(a1?.content).toEqual([THINK, { type: 'text', text: 'ran ls' }, { type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'ls' } }]);
+    expect(a1?.content).toEqual([{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: 'ran ls' }, { type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'ls' } }]);
     expect(applyAction(file, { action: 'replace', id: 't1', text: '[trimmed]' }).items[2]?.content).toBe('[trimmed]');
   });
 
@@ -95,7 +95,7 @@ describe('context tool', () => {
     expect(readFileSync(state.path, 'utf8')).toBe(before);
     expect(() => runContextTool(undefined, entries, { action: 'list' })).toThrow('pi-context is off');
     writeFileSync(state.path, '{');
-    expect(() => runContextTool(state, entries, { action: 'list' })).toThrow('invalid JSON');
+    expect(() => runContextTool(state, entries, { action: 'list' })).toThrow('invalid YAML');
   });
 
   test('execute returns text content', async () => {
