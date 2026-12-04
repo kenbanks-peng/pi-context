@@ -1,0 +1,13 @@
+[tasks.dev-deploy]
+description = "For dev only. Install pi-context from local repo."
+run = """
+pi install ./index.ts
+config_dir="${PI_CODING_AGENT_DIR:-${HOME}/.pi/agent}"
+case "$config_dir" in
+  "~") config_dir="$HOME" ;;
+  "~/"*) config_dir="$HOME/${config_dir#??}" ;;
+esac
+config_dir="$config_dir/pi-context"
+mkdir -p "$config_dir"
+cp config.toml "$config_dir/config.toml"
+"""
