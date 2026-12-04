@@ -353,6 +353,8 @@ export interface Adoption {
   changed: boolean;
   /** True when edits were adopted. */
   adopted: boolean;
+  /** sha of the file as read, when it could be read. */
+  sha?: string;
 }
 
 function notice(text: string): SessionBoundaryDraft {
@@ -376,7 +378,8 @@ export function adoptMirror(state: MirrorState, context: readonly ProjectedSessi
       adopted: false,
     };
   }
-  if (sha256(text) === state.sha) return { drafts: [], changed: false, adopted: false };
+  const sha = sha256(text);
+  if (sha === state.sha) return { drafts: [], changed: false, adopted: false, sha };
 
   let file: MirrorFile;
   try {
@@ -386,6 +389,7 @@ export function adoptMirror(state: MirrorState, context: readonly ProjectedSessi
       drafts: [notice(`Edit rejected: ${(error as Error).message}. context.json was rewritten.`)],
       changed: true,
       adopted: false,
+      sha,
     };
   }
   const result = diffMirror(state.items, file, context, state.images);
@@ -394,9 +398,10 @@ export function adoptMirror(state: MirrorState, context: readonly ProjectedSessi
       drafts: [notice(`Edit rejected: context.json: ${result.error}. context.json was rewritten.`)],
       changed: true,
       adopted: false,
+      sha,
     };
   }
-  if (result.drafts.length === 0) return { drafts: [], changed: true, adopted: false };
+  if (result.drafts.length === 0) return { drafts: [], changed: true, adopted: false, sha };
 
   const drafts = [...result.drafts];
   if (result.notices.length > 0) drafts.push(notice(result.notices.join('\n')));
@@ -405,5 +410,5 @@ export function adoptMirror(state: MirrorState, context: readonly ProjectedSessi
     customType: JOURNAL_TYPE,
     data: result.summary,
   });
-  return { drafts, changed: true, adopted: true };
+  return { drafts, changed: true, adopted: true, sha };
 }
