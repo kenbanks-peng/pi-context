@@ -24,7 +24,7 @@ export function defaultConfig(): PiContextConfig {
     compaction: 'off',
     meter: 'persist',
     path: '',
-    tool: false,
+    tool: true,
   };
 }
 

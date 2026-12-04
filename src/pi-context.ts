@@ -32,7 +32,7 @@ import { previewMessages } from './preview.js';
 import { buildPromptSection, PROMPT_SECTION } from './prompt.js';
 import { type Pending, REJECT_STATUSES, revertDrafts, trackPending } from './revert.js';
 import { type AdoptionSummary, contextStats, formatAdoption, formatStats, renderAdoption } from './stats.js';
-import { registerContextTool } from './tool.js';
+import { registerContextTool, toolTraceDrafts } from './tool.js';
 import { showView } from './view.js';
 
 /** customType of the `/context on|off` toggle entry (not sent to the model). */
@@ -143,7 +143,8 @@ export default function (pi: ExtensionAPI): void {
   };
 
   /** Adoption (or a queued revert) plus the meter, shared by turn_end and agent_before_settle. */
-  const boundary = (event: BoundaryState, ctx: ExtensionContext, metered: boolean): BoundaryResult | undefined => {
+  const boundary = (event: BoundaryState, ctx: ExtensionContext, settling: boolean): BoundaryResult | undefined => {
+    const metered = !settling;
     const entries = event.context.contextEntries;
     let adopted: SessionBoundaryDraft[] = [];
     if (!active) {
@@ -186,7 +187,10 @@ export default function (pi: ExtensionAPI): void {
     const meterEntries = metered && active
       ? meterDrafts(config.meter, stats(ctx, estimate), entries).filter((d) => d.type !== 'context_edit' || !edited.has(d.targetId))
       : [];
-    const drafts = [...adopted, ...meterEntries];
+    // The context tool erases its own calls and results once the run settles.
+    const trace = settling && active && config.tool ? toolTraceDrafts(entries, edited) : [];
+    const drafts = [...adopted, ...meterEntries, ...trace];
+    if (trace.length > 0) stale = true;
     if (drafts.length === 0) return;
     return { entries: [...event.entries, ...drafts] };
   };
@@ -196,11 +200,11 @@ export default function (pi: ExtensionAPI): void {
   pi.on('turn_end', (event, ctx) => {
     // This turn's assistant message carries a real usage report.
     estimate = null;
-    return boundary(event, ctx, true);
+    return boundary(event, ctx, false);
   });
 
   // §3.3 step 5: same adoption before settling so a final edit isn't lost. Never sets `continue`.
-  pi.on('agent_before_settle', (event, ctx) => boundary(event, ctx, false));
+  pi.on('agent_before_settle', (event, ctx) => boundary(event, ctx, true));
 
   // §3.3 step 4: a rejected request after an edit queues a revert; an accepted one settles the edit.
   pi.on('after_provider_response', (event) => {

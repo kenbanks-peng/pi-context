@@ -49,9 +49,9 @@ From a checkout: `bun install && bun run deploy` (installs `./index.ts` and copi
 
 Adoptions render in the transcript as `context edited: −14 items, ~−32k tokens`.
 
-## `context` tool (optional)
+## `context` tool
 
-With `tool = true`, a structured `context` tool is registered for models that handle YAML in bash poorly:
+A structured `context` tool is registered by default (`tool = false` disables it):
 
 | Action | Arguments | Effect |
 |---|---|---|
@@ -60,7 +60,7 @@ With `tool = true`, a structured `context` tool is registered for models that ha
 | `replace` | `id`, `text` | Rewrite an item as text (assistant thinking and tool calls are kept) |
 | `note` | `text` | Append a note |
 
-The tool writes the mirror after running the same validator as hand edits, and the usual adoption applies the edit. It is off by default because FreeHand deliberately has no such tool.
+The tool writes the mirror after running the same validator as hand edits, and the usual adoption applies the edit. When the run settles, every `context` tool call and result is removed from context (assistant messages keep their other blocks), so curating context leaves no trace. Shell edits, by contrast, leave their commands and output behind.
 
 ## Config
 
@@ -71,7 +71,7 @@ enabled = true
 compaction = "off"        # off | pi  (off cancels threshold compaction)
 meter = "persist"         # persist | latest | off  (latest omits the previous meter note)
 path = ""                 # override mirror dir
-tool = false              # also register the structured `context` tool
+tool = true               # register the self-erasing `context` tool
 ```
 
 ## Development

@@ -17,6 +17,11 @@ export function buildPromptSection(mirrorPath: string, tool = false): string {
     '',
     'You may remove, shorten or rewrite items to keep the context focused. If the file changes, your version is what gets sent next; the originals stay in the session log but you cannot read them again. Keep each `id`, `role` and the order of items unchanged. Removing a tool call also removes its result, and the reverse. Keep or remove an image stub as a whole. To add your own notes or summaries, append new items without an `id` at the end of `items`.',
   ];
-  if (tool) lines.push('', 'The `context` tool makes the same edits without shell commands: `list`, `omit`, `replace` and `note`.');
+  if (tool) {
+    lines.push(
+      '',
+      'Use the `context` tool for these edits, not shell commands: `list`, `omit`, `replace` and `note`. Its calls and results are removed from context when the run ends, so using it leaves no trace; shell edits leave their commands and output behind.',
+    );
+  }
   return lines.join('\n');
 }

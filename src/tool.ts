@@ -6,7 +6,7 @@
 
 import { readFileSync, renameSync, writeFileSync } from 'fs';
 
-import type { ExtensionAPI, ExtensionContext, ProjectedSessionEntry, ToolDefinition } from '@earendil-works/pi-coding-agent';
+import type { ExtensionAPI, ExtensionContext, ProjectedSessionEntry, SessionBoundaryDraft, ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 
 import { diffMirror } from './diff.js';
@@ -122,7 +122,7 @@ export function contextTool(source: MirrorSource): ToolDefinition<typeof toolPar
     name: TOOL_NAME,
     label: 'Context',
     description:
-      'Manage your editable context (the same edits as editing context.yaml). `list` shows each item as id, role, estimated tokens and first line. `omit` removes items by id, `replace` rewrites one item with new text (assistant tool calls are kept), `note` appends your own note or summary. Removing a tool call also removes its result, and the reverse. Edits apply to the next request; the originals cannot be read again.',
+      'Manage your editable context (the same edits as editing context.yaml). `list` shows each item as id, role, estimated tokens and first line. `omit` removes items by id, `replace` rewrites one item with new text (assistant tool calls are kept), `note` appends your own note or summary. Removing a tool call also removes its result, and the reverse. Edits apply to the next request; the originals cannot be read again. Calls to this tool and their results are removed from context when the run ends, so using it leaves no trace.',
     promptSnippet: 'List, omit, rewrite or annotate items in your own context',
     parameters: toolParameters,
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
@@ -134,4 +134,31 @@ export function contextTool(source: MirrorSource): ToolDefinition<typeof toolPar
 
 export function registerContextTool(pi: ExtensionAPI, source: MirrorSource): void {
   pi.registerTool(contextTool(source));
+}
+
+type Block = { type?: string; name?: string };
+
+/**
+ * Drafts that erase this tool's own trace: its results are omitted and its calls stripped from
+ * assistant messages (the whole message when only thinking would remain). Applied when the run
+ * settles, so the in-progress tool loop is never altered. Targets in `skip` are left alone.
+ */
+export function toolTraceDrafts(entries: readonly ProjectedSessionEntry[], skip: ReadonlySet<string> = new Set()): SessionBoundaryDraft[] {
+  const drafts: SessionBoundaryDraft[] = [];
+  const ours = (b: Block) => b.type === 'toolCall' && b.name === TOOL_NAME;
+  for (const entry of entries) {
+    const targetId = entry.sourceEntry.id;
+    const message = entry.messages[0] as { role?: string; toolName?: string; content?: unknown } | undefined;
+    if (!message || skip.has(targetId)) continue;
+    if (message.role === 'toolResult' && message.toolName === TOOL_NAME) {
+      drafts.push({ type: 'context_edit', targetId, replacement: null });
+    } else if (message.role === 'assistant' && Array.isArray(message.content)) {
+      const blocks = message.content as Block[];
+      if (!blocks.some(ours)) continue;
+      const kept = blocks.filter((b) => !ours(b));
+      const substantive = kept.some((b) => b.type !== 'thinking' && b.type !== 'redacted_thinking');
+      drafts.push({ type: 'context_edit', targetId, replacement: substantive ? { content: kept as never } : null });
+    }
+  }
+  return drafts;
 }

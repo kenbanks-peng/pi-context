@@ -5,4 +5,4 @@ enabled = true
 compaction = "off"        # off | pi  (off cancels threshold compaction)
 meter = "persist"         # persist | latest | off
 path = ""                 # override mirror dir
-tool = false              # also register a structured `context` tool (list, omit, replace, note)
+tool = true               # register the self-erasing `context` tool (list, omit, replace, note)

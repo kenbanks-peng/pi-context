@@ -9,7 +9,7 @@ import extension from '../src/pi-context.ts';
 import { config } from '../src/config.ts';
 import { adoptMirror, NOTE_TYPE } from '../src/diff.ts';
 import { buildMirror, type MirrorState, parseMirror, writeMirror } from '../src/mirror.ts';
-import { applyAction, contextTool, listItems, runContextTool, TOOL_NAME } from '../src/tool.ts';
+import { applyAction, contextTool, listItems, runContextTool, TOOL_NAME, toolTraceDrafts } from '../src/tool.ts';
 import { mockPi } from './helpers.ts';
 
 const THINK = { type: 'thinking', thinking: 'hmm', thinkingSignature: 'sig' };
@@ -124,5 +124,43 @@ describe.if(config.enabled)('tool registration', () => {
   test('registered only when tool = true', () => {
     expect(register(false)).toEqual([]);
     expect(register(true)).toEqual([TOOL_NAME]);
+  });
+});
+
+describe('toolTraceDrafts', () => {
+  const ctx = (): ProjectedSessionEntry[] => [
+    entry('u1', { role: 'user', content: 'tidy up' }),
+    entry('a1', { role: 'assistant', content: [THINK, { type: 'toolCall', id: 'k1', name: TOOL_NAME, arguments: { action: 'list' } }] }),
+    entry('t1', { role: 'toolResult', toolCallId: 'k1', toolName: TOOL_NAME, content: 'u1 user 1 tidy up' }),
+    entry('a2', {
+      role: 'assistant',
+      content: [
+        { type: 'text', text: 'and ls' },
+        { type: 'toolCall', id: 'k2', name: TOOL_NAME, arguments: { action: 'omit', ids: ['u1'] } },
+        { type: 'toolCall', id: 'b1', name: 'bash', arguments: { command: 'ls' } },
+      ],
+    }),
+    entry('t2', { role: 'toolResult', toolCallId: 'k2', toolName: TOOL_NAME, content: 'ok' }),
+    entry('t3', { role: 'toolResult', toolCallId: 'b1', toolName: 'bash', content: 'x' }),
+  ];
+
+  test('omits results, drops thinking-only calls, strips mixed calls', () => {
+    const drafts = toolTraceDrafts(ctx());
+    expect(drafts).toEqual([
+      { type: 'context_edit', targetId: 'a1', replacement: null },
+      { type: 'context_edit', targetId: 't1', replacement: null },
+      {
+        type: 'context_edit',
+        targetId: 'a2',
+        replacement: { content: [{ type: 'text', text: 'and ls' }, { type: 'toolCall', id: 'b1', name: 'bash', arguments: { command: 'ls' } }] as never },
+      },
+      { type: 'context_edit', targetId: 't2', replacement: null },
+    ]);
+  });
+
+  test('skips targets already edited and other tools', () => {
+    const drafts = toolTraceDrafts(ctx(), new Set(['a1', 't1']));
+    expect(drafts.map((d) => (d as { targetId: string }).targetId)).toEqual(['a2', 't2']);
+    expect(toolTraceDrafts(context())).toEqual([]);
   });
 });
